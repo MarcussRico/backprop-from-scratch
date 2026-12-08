@@ -120,11 +120,20 @@ def test_sigmoid_saturates_without_overflow():
     np.testing.assert_allclose(out, [[0.0, 1.9287498479639178e-22, 0.5, 1.0, 1.0]], rtol=1e-12, atol=0)
 
 
+def test_cross_entropy_is_exact_for_confidently_wrong_logits():
+    # log(probs + 1e-12) capped the loss at -log(1e-12) = 27.6; log-softmax gives the true value
+    loss = CrossEntropyLoss()
+    assert np.isclose(loss.forward(np.array([[1000.0, 0.0]]), np.array([[0.0, 1.0]])), 1000.0)
+    assert np.isclose(loss.forward(np.array([[0.0, 0.0]]), np.array([[1.0, 0.0]])), np.log(2.0))
+    np.testing.assert_allclose(loss.backward(), [[-0.5, 0.5]])  # softmax - target
+
+
 if __name__ == "__main__":
     test_mse_relu_network()
     test_mse_tanh_network()
     test_mse_sigmoid_network()
     test_sigmoid_saturates_without_overflow()
     test_cross_entropy_network()
+    test_cross_entropy_is_exact_for_confidently_wrong_logits()
     test_softmax_layer_standalone()
     print("\nAll gradient checks passed.")
