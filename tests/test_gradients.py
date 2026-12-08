@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from backprop import Dense, NeuralNetwork, ReLU, Tanh, Softmax, MSELoss, CrossEntropyLoss
+from backprop import Dense, NeuralNetwork, ReLU, Sigmoid, Tanh, Softmax, MSELoss, CrossEntropyLoss
 
 
 def numerical_gradient(net, x, y, eps=1e-5):
@@ -101,9 +101,30 @@ def test_softmax_layer_standalone():
     check(net, x, y, "Standalone Softmax layer + MSE")
 
 
+def test_mse_sigmoid_network():
+    rng = np.random.default_rng(4)
+    x = rng.normal(size=(5, 3))
+    y = rng.uniform(size=(5, 2))
+    net = NeuralNetwork(
+        [Dense(3, 6, seed=8), Sigmoid(), Dense(6, 2, seed=9), Sigmoid()],
+        MSELoss(),
+    )
+    check(net, x, y, "MSE + Sigmoid network")
+
+
+def test_sigmoid_saturates_without_overflow():
+    # 1 / (1 + exp(-x)) overflows exp() for large negative x; the stable form never exponentiates a positive number
+    x = np.array([[-1000.0, -50.0, 0.0, 50.0, 1000.0]])
+    with np.errstate(over="raise"):
+        out = Sigmoid().forward(x)
+    np.testing.assert_allclose(out, [[0.0, 1.9287498479639178e-22, 0.5, 1.0, 1.0]], rtol=1e-12, atol=0)
+
+
 if __name__ == "__main__":
     test_mse_relu_network()
     test_mse_tanh_network()
+    test_mse_sigmoid_network()
+    test_sigmoid_saturates_without_overflow()
     test_cross_entropy_network()
     test_softmax_layer_standalone()
     print("\nAll gradient checks passed.")
