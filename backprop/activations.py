@@ -30,7 +30,10 @@ class ReLU(Activation):
 
 class Sigmoid(Activation):
     def forward(self, x):
-        self._out = 1.0 / (1.0 + np.exp(-x))
+        # 1 / (1 + exp(-x)) overflows exp() for large negative x. Only ever exponentiate -|x| (<= 0):
+        # for x >= 0 use 1 / (1 + e^-x); for x < 0 use the equal form e^x / (1 + e^x).
+        e = np.exp(-np.abs(x))
+        self._out = np.where(x >= 0, 1.0 / (1.0 + e), e / (1.0 + e))
         return self._out
 
     def backward(self, grad_output):
