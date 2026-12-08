@@ -24,13 +24,12 @@ class CrossEntropyLoss:
 
     def forward(self, logits, target):
         shifted = logits - np.max(logits, axis=1, keepdims=True)
-        exp = np.exp(shifted)
-        probs = exp / np.sum(exp, axis=1, keepdims=True)
-        self._probs = probs
+        # log-softmax via log-sum-exp: exact even when a probability underflows to 0, where
+        # log(probs + 1e-12) would cap the loss at -log(1e-12) = 27.6
+        log_probs = shifted - np.log(np.sum(np.exp(shifted), axis=1, keepdims=True))
+        self._probs = np.exp(log_probs)
         self._target = target
-        n = logits.shape[0]
-        log_likelihood = -np.sum(target * np.log(probs + 1e-12), axis=1)
-        return np.mean(log_likelihood)
+        return np.mean(-np.sum(target * log_probs, axis=1))
 
     def backward(self):
         n = self._probs.shape[0]
